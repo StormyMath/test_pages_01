@@ -268,22 +268,24 @@
         }
         /* ボタン類 */
         .button-group {
-            margin-top: 8px;
+            margin-top: 22px;
+            padding-top: 12px;
+            border-top: 1px dashed #c2b18f;
             display: flex;
             gap: 15px;
             width: 100%;
         }
         button {
             flex: 1;
-            padding: 12px;
-            background-color: #8b7355;
+            padding: 13px;
+            background-color: #7a6347;
             color: white;
             border: none;
-            border-radius: 4px;
+            border-radius: 6px;
             font-weight: bold;
-            font-size: 1rem;
+            font-size: 1.15rem;
             cursor: pointer;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            box-shadow: 0 3px 6px rgba(0,0,0,0.25);
         }
         button:active {
             transform: translateY(1px);
@@ -683,7 +685,7 @@
                 return <div className="koma" style={{ backgroundPosition: `${pos.x}px ${pos.y}px` }} />;
             };
 
-            const containerHeight = 900;
+            const containerHeight = 920;
             const scaledMarginBottom = scale < 1 ? (scale - 1) * containerHeight : 0;
 
             return (
