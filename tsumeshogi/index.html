@@ -36,7 +36,7 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding-top: 10px;
+            padding-top: 5px;
         }
         .game-wrapper {
             width: 100%;
@@ -48,13 +48,13 @@
         .game-container {
             background-color: #e2d4b7;
             border-radius: 8px;
-            padding: 15px;
+            padding: 10px;
             box-shadow: 0 4px 10px rgba(0,0,0,0.15);
             box-sizing: border-box;
             display: flex;
             flex-direction: column;
             align-items: center;
-            width: 630px;
+            width: 620px;
             transform-origin: top center;
             touch-action: manipulation;
         }
@@ -63,8 +63,8 @@
             width: 100%;
             background-color: #d8c7a6;
             border-radius: 6px;
-            padding: 8px 12px;
-            margin-bottom: 10px;
+            padding: 6px 10px;
+            margin-bottom: 6px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -113,7 +113,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 8px;
+            margin-bottom: 4px;
             font-weight: bold;
             font-size: 1.8rem; /* 大きく見やすく強調 */
             color: #4a3e2a;
@@ -149,8 +149,8 @@
             font-size: 2.5rem; /* 「正解！」等のメッセージを迫力のある大文字に */
             font-weight: bold;
             color: #d9383a;
-            height: 50px;
-            margin: 2px 0 8px 0;
+            height: 42px;
+            margin: 0 0 4px 0;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -212,22 +212,24 @@
         /* 持ち駒エリア */
         .mochigoma-area {
             width: 600px;
-            min-height: 70px;
+            min-height: 66px;
             background-color: #d8c7a6;
-            margin: 10px 0;
+            margin: 6px 0;
             border-radius: 4px;
-            padding: 10px;
+            padding: 6px 10px;
             box-sizing: border-box;
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
             border: 1px solid #c2b18f;
         }
         .mochigoma-title {
-            font-size: 1.2rem;
+            font-size: 1.15rem;
             font-weight: bold;
             color: #5a4b33;
-            width: 50px;
+            white-space: nowrap;
+            width: auto;
+            min-width: 65px;
         }
         .mochigoma-list {
             display: flex;
@@ -266,7 +268,7 @@
         }
         /* ボタン類 */
         .button-group {
-            margin-top: 15px;
+            margin-top: 8px;
             display: flex;
             gap: 15px;
             width: 100%;
@@ -410,10 +412,10 @@
 
             useEffect(() => {
                 const updateScale = () => {
-                    const padding = 16;
-                    const availableWidth = window.innerWidth - padding;
-                    if (availableWidth < 630) {
-                        setScale(availableWidth / 630);
+                    const availableWidth = window.innerWidth;
+                    const containerWidth = 620;
+                    if (availableWidth < containerWidth) {
+                        setScale(availableWidth / containerWidth);
                     } else {
                         setScale(1);
                     }
@@ -681,7 +683,7 @@
                 return <div className="koma" style={{ backgroundPosition: `${pos.x}px ${pos.y}px` }} />;
             };
 
-            const containerHeight = 980;
+            const containerHeight = 900;
             const scaledMarginBottom = scale < 1 ? (scale - 1) * containerHeight : 0;
 
             return (
