@@ -409,6 +409,9 @@
                 }
             };
 
+            // クラウド読み込み完了まで上書き保存を防止するフラグ
+            const isLoadedRef = React.useRef(false);
+
             // 画面幅（特にiPhone/スマホ）に応じたレスポンシブ・自動スケーリング
             const [scale, setScale] = useState(1);
 
@@ -434,7 +437,9 @@
             // 起動時 / 合言葉(syncCode) 変更時のロード処理
             useEffect(() => {
                 const loadInitialState = async () => {
+                    isLoadedRef.current = false;
                     let targetId = null;
+                    let isFromCloud = false;
 
                     if (syncCode.trim() !== '') {
                         setSyncStatusText('🟡 同期中...');
@@ -450,12 +455,15 @@
                                     }
                                 }
                                 setSyncStatusText('🟢 クラウド同期');
+                                isFromCloud = true;
                             } else {
                                 setSyncStatusText('🟢 クラウド接続済 (新規)');
+                                setMessage(`合言葉「${syncCode.trim()}」に接続しました`);
                             }
                         } catch (e) {
                             console.error("クラウドデータ取得失敗:", e);
                             setSyncStatusText('⚠️ クラウド同期失敗');
+                            setMessage("クラウド同期に失敗しました");
                         }
                     } else {
                         setSyncStatusText('⚪ ローカルのみ');
@@ -481,7 +489,14 @@
                         targetId = (QUESTION_MODE === 'random') ? Math.floor(Math.random() * TOTAL_PROBLEMS) + 1 : 1;
                     }
 
+                    if (isFromCloud && syncCode.trim() !== '') {
+                        setMessage(`合言葉「${syncCode.trim()}」のデータ（第${targetId}問）を読み込みました`);
+                    }
+
                     setProblemId(targetId);
+                    setTimeout(() => {
+                        isLoadedRef.current = true;
+                    }, 100);
                 };
 
                 loadInitialState();
@@ -490,11 +505,14 @@
             // 問題変更時の盤面読み込みと保存
             useEffect(() => {
                 loadProblem(problemId);
-                saveProgress(problemId, 'playing', syncCode);
+                if (isLoadedRef.current) {
+                    saveProgress(problemId, 'playing', syncCode);
+                }
             }, [problemId]);
 
             // 同期コード（合言葉）の適用処理
             const handleApplySyncCode = () => {
+                if (document.activeElement) document.activeElement.blur();
                 const trimmed = inputSyncCode.trim();
                 setSyncCode(trimmed);
                 localStorage.setItem(SYNC_CODE_KEY, trimmed);
