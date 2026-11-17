@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>詰将棋トレーニング (React動作版・お気に入り出題対応)</title>
+    
+    <!-- React & Babel (CDN経由) -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Firebase SDK (CDN / compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+    <!-- ========================================== -->
+    <!-- 【設定項目】出題モードの切り替え           -->
+    <!-- 'sequential' : 番号順                      -->
+    <!-- 'random'     : ランダム順                  -->
+    <!-- ========================================== -->
+    <script>
+        const QUESTION_MODE = 'sequential'; 
+        // const QUESTION_MODE = 'random'; 
+    </script>
+
+    <!-- 既存のデータファイルの読み込み -->
+    <script src="data_honma_all.js"></script>
+    <script src="honma_info_select1.js"></script>
+
+    <style>
+        html, body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f0ebd8;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100%;
+            overflow-x: hidden;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 5px;
+        }
+        .game-wrapper {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            box-sizing: border-box;
+        }
+        .game-container {
+            background-color: #e2d4b7;
+            border-radius: 8px;
+            padding: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 620px;
+            transform-origin: top center;
+            touch-action: manipulation;
+        }
+        /* 同期パネル (Firebaseクラウド同期用) */
+        .sync-panel {
+            width: 100%;
+            background-color: #d8c7a6;
+            border-radius: 6px;
+            padding: 6px 10px;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            box-sizing: border-box;
+            border: 1px solid #c2b18f;
+            color: #4a3e2a;
+        }
+        .sync-input-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .sync-input {
+            padding: 4px 8px;
+            border: 1px solid #998877;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            width: 120px;
+            user-select: auto;
+            -webkit-user-select: auto;
+        }
+        .sync-button {
+            padding: 4px 10px;
+            background-color: #8b7355;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+            flex: none;
+        }
+        .sync-button:active {
+            transform: translateY(1px);
+        }
+        .sync-status {
+            font-size: 0.75rem;
+            font-weight: bold;
+            padding: 3px 8px;
+            border-radius: 4px;
+            background-color: #e8ded0;
+        }
+        .info-panel {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+            font-weight: bold;
+            font-size: 1.8rem;
+            color: #4a3e2a;
+            padding: 0 5px;
+            box-sizing: border-box;
+        }
+        .problem-jump-group {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .problem-input {
+            width: 65px;
+            font-size: 1.7rem;
+            font-weight: bold;
+            text-align: center;
+            border: 2px solid #8b7355;
+            border-radius: 6px;
+            background-color: #fff8eb;
+            color: #4a3e2a;
+            padding: 2px;
+            outline: none;
+            user-select: auto;
+            -webkit-user-select: auto;
+            box-sizing: border-box;
+        }
+        .problem-input:focus {
+            border-color: #d9383a;
+            background-color: #ffffff;
+            box-shadow: 0 0 5px rgba(217, 56, 58, 0.4);
+        }
+        /* 難易度星マーク */
+        .difficulty-star {
+            color: #d48800;
+            font-size: 1.5rem;
+            letter-spacing: 2px;
+            text-shadow: 0 1px 1px rgba(0, 0, 0, 0.15);
+        }
+        .status-message {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #d9383a;
+            height: 42px;
+            margin: 0 0 4px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* 盤面の設定 (元サイズ 600px x 640px) */
+        .shogi-ban {
+            position: relative;
+            width: 600px;
+            height: 640px;
+            background-image: url('ban02.jpg');
+            background-size: 600px 640px;
+            background-repeat: no-repeat;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            touch-action: none;
+        }
+        /* マス目タップ用の透明なオーバーレイ層 */
+        .click-grid {
+            position: absolute;
+            top: 35px;
+            left: 35px;
+            width: 540px;
+            height: 576px;
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            grid-template-rows: repeat(9, 1fr);
+            z-index: 5;
+        }
+        .click-cell {
+            cursor: pointer;
+        }
+        /* 盤上の駒の絶対配置 */
+        .koma-on-board {
+            position: absolute;
+            width: 50px;
+            height: 53px;
+            margin-left: 5px;
+            margin-top: 5.5px;
+            pointer-events: none;
+        }
+        /* 選択中のハイライト表示 */
+        .selected-highlight {
+            position: absolute;
+            width: 60px;
+            height: 64px;
+            background-color: rgba(255, 0, 0, 0.3);
+            border: 2px solid red;
+            box-sizing: border-box;
+            pointer-events: none;
+            z-index: 2;
+        }
+        /* 駒の描画 (CSSスプライト) */
+        .koma {
+            width: 50px;
+            height: 53px;
+            background-image: url('komaall2.png');
+            background-size: 400px 318px;
+            background-repeat: no-repeat;
+        }
+        /* 持ち駒エリア */
+        .mochigoma-area {
+            width: 600px;
+            min-height: 66px;
+            background-color: #d8c7a6;
+            margin: 6px 0;
+            border-radius: 4px;
+            padding: 6px 10px;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border: 1px solid #c2b18f;
+        }
+        .mochigoma-title {
+            font-size: 1.15rem;
+            font-weight: bold;
+            color: #5a4b33;
+            white-space: nowrap;
+            width: auto;
+            min-width: 65px;
+        }
+        .mochigoma-list {
+            display: flex;
+            gap: 12px;
+        }
+        .mochigoma-item {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 50px;
+            height: 53px;
+            cursor: pointer;
+        }
+        .mochigoma-item.selected {
+            background-color: rgba(255,0,0,0.3);
+            border-radius: 4px;
+        }
+        .count-badge {
+            position: absolute;
+            bottom: -4px;
+            right: -4px;
+            background-color: #d9383a;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            z-index: 10;
+            border: 1.5px solid white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        /* ボタン類 */
+        .button-group {
+            margin-top: 22px;
+            padding-top: 12px;
+            border-top: 1px dashed #c2b18f;
+            display: flex;
+            gap: 15px;
+            width: 100%;
+        }
+        button {
+            flex: 1;
+            padding: 13px;
+            background-color: #7a6347;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 1.15rem;
+            cursor: pointer;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.25);
+        }
+        button:active {
+            transform: translateY(1px);
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // ==========================================
+        // Firebase 設定
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDi7CPvRAqsaeUT1xdx76QsYbH6TO_t0Zw",
+            authDomain: "tsumeshogi-app01.firebaseapp.com",
+            projectId: "tsumeshogi-app01",
+            storageBucket: "tsumeshogi-app01.firebasestorage.app",
+            messagingSenderId: "715604918891",
+            appId: "1:715604918891:web:681b6665701c364e58e72e"
+        };
+
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.firestore();
+
+        const KOMA_POSITIONS = {
+            " * ": { x: -150, y: -53 }, 
+            "+OU": { x: 0, y: 0 }, "+HI": { x: -50, y: 0 }, "+KA": { x: -100, y: 0 }, "+KI": { x: -150, y: 0 },
+            "+GI": { x: -200, y: 0 }, "+KE": { x: -250, y: 0 }, "+KY": { x: -300, y: 0 }, "+FU": { x: -350, y: 0 },
+            "+RY": { x: -50, y: -106 }, "+UM": { x: -100, y: -106 }, "+NG": { x: -200, y: -106 }, "+NK": { x: -250, y: -106 },
+            "+NY": { x: -300, y: -106 }, "+TO": { x: -350, y: -106 },
+            "-OU": { x: 0, y: -159 }, "-HI": { x: -50, y: -159 }, "-KA": { x: -100, y: -159 }, "-KI": { x: -150, y: -159 },
+            "-GI": { x: -200, y: -159 }, "-KE": { x: -250, y: -159 }, "-KY": { x: -300, y: -159 }, "-FU": { x: -350, y: -159 },
+            "-RY": { x: -50, y: -265 }, "-UM": { x: -100, y: -265 }, "-NG": { x: -200, y: -265 }, "-NK": { x: -250, y: -265 },
+            "-NY": { x: -300, y: -265 }, "-TO": { x: -350, y: -265 }
+        };
+
+        const koma_I2N = ['* ', 'FU', 'KY', 'KE', 'GI', 'KI', 'KA', 'HI', 'OU', 'TO', 'NY', 'NK', 'NG', 'dummy', 'UM', 'RY'];
+
+        const BAN_MARGIN_LEFT = 35;
+        const BAN_MARGIN_TOP = 35;
+        const CELL_WIDTH = 60;
+        const CELL_HEIGHT = 64;
+        const TOTAL_PROBLEMS = 186;
+        const STORAGE_KEY = 'tsumeshogi_progress';
+        const SYNC_CODE_KEY = 'tsumeshogi_sync_code';
+
+        // 出題対象リストを取得（favorite_problems が定義・指定されていればそれを採用、なければ全186問）
+        const getProblemList = () => {
+            if (typeof favorite_problems !== 'undefined' && Array.isArray(favorite_problems) && favorite_problems.length > 0) {
+                return favorite_problems;
+            }
+            return Array.from({ length: TOTAL_PROBLEMS }, (_, i) => i + 1);
+        };
+
+        // 進行状況の保存 (ローカル ＋ クラウド)
+        const saveProgress = async (id, status, syncCode) => {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    problemId: id,
+                    status: status
+                }));
+            } catch (e) {
+                console.error("ローカル保存エラー:", e);
+            }
+
+            if (syncCode && syncCode.trim() !== '') {
+                try {
+                    await db.collection('progress').doc(syncCode.trim()).set({
+                        problemId: id,
+                        status: status,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+                } catch (e) {
+                    console.error("クラウド保存エラー:", e);
+                }
+            }
+        };
+
+        function App() {
+            const [syncCode, setSyncCode] = useState(() => {
+                return localStorage.getItem(SYNC_CODE_KEY) || '';
+            });
+            const [inputSyncCode, setInputSyncCode] = useState(syncCode);
+            const [syncStatusText, setSyncStatusText] = useState('初期化中...');
+
+            const [problemId, setProblemId] = useState(1);
+            const [inputProblemStr, setInputProblemStr] = useState("1");
+            const [board, setBoard] = useState([]);
+            const [motiGoma, setMotiGoma] = useState([]);
+            const [nowTesuu, setNowTesuu] = useState(1);
+            const [selected, setSelected] = useState(null); 
+            const [message, setMessage] = useState("");
+
+            // 後手自動着手のタイマー参照
+            const timerRef = useRef(null);
+
+            // problemId が変更されたら入力欄の値も同期
+            useEffect(() => {
+                setInputProblemStr(String(problemId));
+            }, [problemId]);
+
+            // 問題番号の入力確定処理
+            const handleProblemSubmit = () => {
+                let val = parseInt(inputProblemStr, 10);
+                if (isNaN(val) || val < 1) val = 1;
+                if (val > TOTAL_PROBLEMS) val = TOTAL_PROBLEMS;
+                setInputProblemStr(String(val));
+                if (val !== problemId) {
+                    setProblemId(val);
+                }
+            };
+
+            const handleProblemKeyDown = (e) => {
+                if (e.key === 'Enter') {
+                    e.target.blur();
+                    handleProblemSubmit();
+                }
+            };
+
+            const isLoadedRef = useRef(false);
+            const [scale, setScale] = useState(1);
+
+            useEffect(() => {
+                const updateScale = () => {
+                    const availableWidth = window.innerWidth;
+                    const containerWidth = 620;
+                    if (availableWidth < containerWidth) {
+                        setScale(availableWidth / containerWidth);
+                    } else {
+                        setScale(1);
+                    }
+                };
+                updateScale();
+                window.addEventListener('resize', updateScale);
+                window.addEventListener('orientationchange', updateScale);
+                return () => {
+                    window.removeEventListener('resize', updateScale);
+                    window.removeEventListener('orientationchange', updateScale);
+                };
+            }, []);
+
+            // コンポーネント破棄時にタイマーを片付け
+            useEffect(() => {
+                return () => {
+                    if (timerRef.current) {
+                        clearTimeout(timerRef.current);
+                    }
+                };
+            }, []);
+
+            useEffect(() => {
+                const loadInitialState = async () => {
+                    isLoadedRef.current = false;
+                    const list = getProblemList();
+                    let targetId = null;
+                    let isFromCloud = false;
+
+                    if (syncCode.trim() !== '') {
+                        setSyncStatusText('🟡 同期中...');
+                        try {
+                            const doc = await db.collection('progress').doc(syncCode.trim()).get();
+                            if (doc.exists) {
+                                const data = doc.data();
+                                if (data && typeof data.problemId === 'number' && data.problemId >= 1 && data.problemId <= TOTAL_PROBLEMS) {
+                                    if (data.status === 'cleared') {
+                                        const cIdx = list.indexOf(data.problemId);
+                                        if (cIdx !== -1) {
+                                            targetId = (cIdx >= list.length - 1) ? list[0] : list[cIdx + 1];
+                                        } else {
+                                            targetId = list[0];
+                                        }
+                                    } else {
+                                        targetId = data.problemId;
+                                    }
+                                }
+                                setSyncStatusText('🟢 クラウド同期');
+                                isFromCloud = true;
+                            } else {
+                                setSyncStatusText('🟢 クラウド接続済 (新規)');
+                                setMessage(`合言葉「${syncCode.trim()}」に接続しました`);
+                            }
+                        } catch (e) {
+                            console.error("クラウドデータ取得失敗:", e);
+                            setSyncStatusText('⚠️ クラウド同期失敗');
+                            setMessage("クラウド同期に失敗しました");
+                        }
+                    } else {
+                        setSyncStatusText('⚪ ローカルのみ');
+                    }
+
+                    if (targetId === null) {
+                        try {
+                            const saved = localStorage.getItem(STORAGE_KEY);
+                            if (saved) {
+                                const { problemId: savedId, status } = JSON.parse(saved);
+                                if (typeof savedId === 'number' && savedId >= 1 && savedId <= TOTAL_PROBLEMS) {
+                                    if (status === 'cleared') {
+                                        const cIdx = list.indexOf(savedId);
+                                        if (cIdx !== -1) {
+                                            targetId = (cIdx >= list.length - 1) ? list[0] : list[cIdx + 1];
+                                        } else {
+                                            targetId = list[0];
+                                        }
+                                    } else {
+                                        targetId = savedId;
+                                    }
+                                }
+                            }
+                        } catch (e) {
+                            console.error("ローカルデータ読み込み失敗:", e);
+                        }
+                    }
+
+                    // リストからの初期決定
+                    if (targetId === null) {
+                        if (QUESTION_MODE === 'random') {
+                            targetId = list[Math.floor(Math.random() * list.length)];
+                        } else {
+                            targetId = list[0];
+                        }
+                    }
+
+                    if (isFromCloud && syncCode.trim() !== '') {
+                        setMessage(`合言葉「${syncCode.trim()}」のデータ（第${targetId}問）を読み込みました`);
+                    }
+
+                    setProblemId(targetId);
+                    setTimeout(() => {
+                        isLoadedRef.current = true;
+                    }, 100);
+                };
+
+                loadInitialState();
+            }, [syncCode]);
+
+            useEffect(() => {
+                loadProblem(problemId);
+                if (isLoadedRef.current) {
+                    saveProgress(problemId, 'playing', syncCode);
+                }
+            }, [problemId]);
+
+            const handleApplySyncCode = () => {
+                if (document.activeElement) document.activeElement.blur();
+                const trimmed = inputSyncCode.trim();
+                setSyncCode(trimmed);
+                localStorage.setItem(SYNC_CODE_KEY, trimmed);
+            };
+
+            const loadProblem = (id) => {
+                if (timerRef.current) {
+                    clearTimeout(timerRef.current);
+                    timerRef.current = null;
+                }
+
+                setSelected(null);
+                setNowTesuu(1);
+                setMessage("");
+
+                const newBoard = Array(81).fill(" * ");
+                for (let cm = 1; cm <= 9; cm++) {
+                    const rowStr = dP[id][cm];
+                    if (!rowStr) continue;
+                    
+                    let start = 0;
+                    for (let cn = 1; cn <= 9; cn++) {
+                        const koma = rowStr.substring(start, start + 3);
+                        const hm = 10 - cn;
+                        const hn = cm;
+                        
+                        const rIdx = hn - 1;
+                        const cIdx = 9 - hm;
+                        
+                        newBoard[rIdx * 9 + cIdx] = koma;
+                        start += 3;
+                    }
+                }
+                setBoard(newBoard);
+
+                const motiStr = dM[id][1];
+                const senteMochiMap = {};
+                if (motiStr && motiStr.startsWith("+")) {
+                    const cleanStr = motiStr.substring(1);
+                    for (let i = 0; i < cleanStr.length; i += 4) {
+                        const komaType = cleanStr.substring(i + 2, i + 4);
+                        if (komaType && komaType !== "  ") {
+                            senteMochiMap[komaType] = (senteMochiMap[komaType] || 0) + 1;
+                        }
+                    }
+                }
+
+                const senteMochi = Object.keys(senteMochiMap).map(komaType => {
+                    const id = koma_I2N.indexOf(komaType);
+                    return { id: id, name: komaType, count: senteMochiMap[komaType] };
+                });
+                setMotiGoma(senteMochi);
+            };
+
+            // 星の表示（1文字目＝第1問に対応）
+            const getStarDisplay = (id) => {
+                const index = id - 1;
+                if (typeof star_info !== 'undefined' && star_info[index]) {
+                    const count = parseInt(star_info[index], 10);
+                    return "★".repeat(isNaN(count) ? 1 : count);
+                }
+                return "★";
+            };
+
+            const handleCellClick = (row, col) => {
+                if (message === "正解！" || timerRef.current !== null) return;
+
+                const targetIdx = row * 9 + col;
+                const targetKoma = board[targetIdx];
+                const targetSengo = targetKoma.substring(0, 1);
+
+                if (!selected) {
+                    if (targetSengo === "+") {
+                        setSelected({ type: 'board', row: row, col: col });
+                    }
+                    return;
+                }
+
+                const correct = cA[problemId][nowTesuu];
+                if (!correct) return;
+
+                const c1 = parseInt(correct.substring(0, 1));
+                const c2 = parseInt(correct.substring(1, 2));
+                const c3 = parseInt(correct.substring(2, 3));
+                const c4 = parseInt(correct.substring(3, 4));
+                const c56 = correct.substring(4, 6);
+
+                let isCorrectMove = false;
+                if (selected.type === 'board') {
+                    const fromHm = 9 - selected.col;
+                    const fromHn = selected.row + 1;
+                    const toHm = 9 - col;
+                    const toHn = row + 1;
+                    isCorrectMove = (fromHm === c1 && fromHn === c2 && toHm === c3 && toHn === c4);
+                } else if (selected.type === 'moti') {
+                    const toHm = 9 - col;
+                    const toHn = row + 1;
+                    isCorrectMove = (c1 === 0 && c2 === 0 && toHm === c3 && toHn === c4 && selected.name === c56);
+                }
+
+                if (isCorrectMove) {
+                    const nextBoard = [...board];
+                    let currentMotiGoma = [...motiGoma];
+                    if (targetSengo === "-") {
+                        let aiteKomaName = targetKoma.substring(1, 3);
+                        if (aiteKomaName === "TO") aiteKomaName = "FU";
+                        if (aiteKomaName === "NY") aiteKomaName = "KY";
+                        if (aiteKomaName === "NK") aiteKomaName = "KE";
+                        if (aiteKomaName === "NG") aiteKomaName = "GI";
+                        if (aiteKomaName === "UM") aiteKomaName = "KA";
+                        if (aiteKomaName === "RY") aiteKomaName = "HI";
+
+                        const existIdx = currentMotiGoma.findIndex(m => m.name === aiteKomaName);
+                        if (existIdx !== -1) {
+                            currentMotiGoma[existIdx].count += 1;
+                        } else {
+                            const id = koma_I2N.indexOf(aiteKomaName);
+                            currentMotiGoma.push({ id: id, name: aiteKomaName, count: 1 });
+                        }
+                    }
+
+                    if (selected.type === 'board') {
+                        nextBoard[selected.row * 9 + selected.col] = " * ";
+                    } else {
+                        currentMotiGoma = currentMotiGoma.map(m => m.id === selected.id ? { ...m, count: m.count - 1 } : m).filter(m => m.count > 0);
+                    }
+                    
+                    nextBoard[targetIdx] = "+" + c56;
+                    setBoard(nextBoard);
+                    setMotiGoma(currentMotiGoma);
+                    setSelected(null);
+
+                    if (nowTesuu >= Tt[problemId]) {
+                        setMessage("正解！");
+                        saveProgress(problemId, 'cleared', syncCode);
+                        return;
+                    }
+
+                    const goteTesuu = nowTesuu + 1;
+                    const goteCorrect = cA[problemId][goteTesuu];
+                    
+                    timerRef.current = setTimeout(() => {
+                        const g1 = parseInt(goteCorrect.substring(0, 1));
+                        const g2 = parseInt(goteCorrect.substring(1, 2));
+                        const g3 = parseInt(goteCorrect.substring(2, 3));
+                        const g4 = parseInt(goteCorrect.substring(3, 4));
+                        const g56 = goteCorrect.substring(4, 6);
+
+                        const gToRow = g4 - 1;
+                        const gToCol = 9 - g3;
+
+                        const afterGoteBoard = [...nextBoard];
+                        let updatedMotiGoma = [...currentMotiGoma];
+
+                        const goteTargetKoma = afterGoteBoard[gToRow * 9 + gToCol];
+                        if (goteTargetKoma && goteTargetKoma.substring(0, 1) === "+") {
+                            const takenKomaName = goteTargetKoma.substring(1, 3);
+                            updatedMotiGoma = updatedMotiGoma.map(m => m.name === takenKomaName ? { ...m, count: m.count - 1 } : m).filter(m => m.count > 0);
+                        }
+
+                        if (g1 !== 0) {
+                            const gFromRow = g2 - 1;
+                            const gFromCol = 9 - g1;
+                            afterGoteBoard[gFromRow * 9 + gFromCol] = " * ";
+                        }
+                        afterGoteBoard[gToRow * 9 + gToCol] = "-" + g56;
+
+                        setBoard(afterGoteBoard);
+                        setMotiGoma(updatedMotiGoma);
+                        setNowTesuu(goteTesuu + 1);
+                        timerRef.current = null;
+                    }, 500);
+
+                } else {
+                    setSelected(null);
+                }
+            };
+
+            const handleMochiClick = (m) => {
+                if (message === "正解！" || timerRef.current !== null) return;
+
+                if (!selected || selected.id !== m.id) {
+                    setSelected({ type: 'moti', id: m.id, name: m.name });
+                } else {
+                    setSelected(null);
+                }
+            };
+
+            // お気に入り配列（または全問）を基準にした「次へ」
+            const handleNext = () => {
+                const list = getProblemList();
+                if (QUESTION_MODE === 'random') {
+                    setProblemId(list[Math.floor(Math.random() * list.length)]);
+                } else {
+                    const currentIndex = list.indexOf(problemId);
+                    if (currentIndex === -1 || currentIndex >= list.length - 1) {
+                        setProblemId(list[0]);
+                    } else {
+                        setProblemId(list[currentIndex + 1]);
+                    }
+                }
+            };
+
+            // お気に入り配列（または全問）を基準にした「前へ」
+            const handlePrev = () => {
+                const list = getProblemList();
+                if (QUESTION_MODE === 'random') {
+                    setProblemId(list[Math.floor(Math.random() * list.length)]);
+                } else {
+                    const currentIndex = list.indexOf(problemId);
+                    if (currentIndex <= 0) {
+                        setProblemId(list[list.length - 1]);
+                    } else {
+                        setProblemId(list[currentIndex - 1]);
+                    }
+                }
+            };
+
+            const Koma = ({ type }) => {
+                const pos = KOMA_POSITIONS[type] || KOMA_POSITIONS[" * "];
+                if (type === " * ") return null;
+                return <div className="koma" style={{ backgroundPosition: `${pos.x}px ${pos.y}px` }} />;
+            };
+
+            const containerHeight = 920;
+            const scaledMarginBottom = scale < 1 ? (scale - 1) * containerHeight : 0;
+            const isFavMode = typeof favorite_problems !== 'undefined' && Array.isArray(favorite_problems) && favorite_problems.length > 0;
+
+            return (
+                <div className="game-wrapper">
+                    <div 
+                        className="game-container"
+                        style={{ 
+                            transform: `scale(${scale})`, 
+                            marginBottom: `${scaledMarginBottom}px`
+                        }}
+                    >
+                        {/* 同期設定パネル */}
+                        <div className="sync-panel">
+                            <div className="sync-input-group">
+                                <span>🔑 共通合言葉:</span>
+                                <input 
+                                    type="text" 
+                                    className="sync-input" 
+                                    placeholder="例: my-shogi" 
+                                    value={inputSyncCode} 
+                                    onChange={(e) => setInputSyncCode(e.target.value)}
+                                />
+                                <button className="sync-button" onClick={handleApplySyncCode}>設定/保存</button>
+                            </div>
+                            <span className="sync-status">{syncStatusText}</span>
+                        </div>
+
+                        {/* 情報パネル（問題番号・厳選表示・難易度星マーク・手数） */}
+                        <div className="info-panel">
+                            <div className="problem-jump-group">
+                                <span>第</span>
+                                <input 
+                                    type="number" 
+                                    className="problem-input" 
+                                    min="1" 
+                                    max={TOTAL_PROBLEMS} 
+                                    value={inputProblemStr} 
+                                    onChange={(e) => setInputProblemStr(e.target.value)}
+                                    onKeyDown={handleProblemKeyDown}
+                                    onBlur={handleProblemSubmit}
+                                />
+                                <span>問 / {TOTAL_PROBLEMS}</span>
+                                {isFavMode && (
+                                    <span style={{ fontSize: '0.9rem', color: '#d9383a', marginLeft: '4px', whiteSpace: 'nowrap' }}>
+                                        (厳選{favorite_problems.length}問)
+                                    </span>
+                                )}
+                            </div>
+
+                            {/* 難易度（★）の表示 */}
+                            <span className="difficulty-star">
+                                {getStarDisplay(problemId)}
+                            </span>
+
+                            {/* 何手目かの表示 */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <span style={{ color: '#d9383a' }}>{nowTesuu}手目</span>
+                                <span style={{ fontSize: '1.4rem', color: '#7a6347' }}>({Tt[problemId]}手詰)</span>
+                            </div>
+                        </div>
+
+                        <div className="status-message">{message}</div>
+
+                        <div className="mochigoma-area">
+                            <span className="mochigoma-title">△後手</span>
+                            <div className="mochigoma-list"></div>
+                        </div>
+
+                        <div className="shogi-ban">
+                            {selected && selected.type === 'board' && (
+                                <div 
+                                    className="selected-highlight"
+                                    style={{ 
+                                        left: `${BAN_MARGIN_LEFT + selected.col * CELL_WIDTH}px`, 
+                                        top: `${BAN_MARGIN_TOP + selected.row * CELL_HEIGHT}px` 
+                                    }}
+                                />
+                            )}
+
+                            {board.map((komaType, index) => {
+                                if (komaType === " * ") return null;
+                                const row = Math.floor(index / 9);
+                                const col = index % 9;
+                                return (
+                                    <div 
+                                        key={index} 
+                                        className="koma-on-board"
+                                        style={{ left: `${BAN_MARGIN_LEFT + col * CELL_WIDTH}px`, top: `${BAN_MARGIN_TOP + row * CELL_HEIGHT}px` }}
+                                    >
+                                        <Koma type={komaType} />
+                                    </div>
+                                );
+                            })}
+
+                            <div className="click-grid">
+                                {Array(81).fill(null).map((_, idx) => {
+                                    const r = Math.floor(idx / 9);
+                                    const c = idx % 9;
+                                    return (
+                                        <div 
+                                            key={idx} 
+                                            className="click-cell" 
+                                            onClick={() => handleCellClick(r, c)}
+                                        />
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* 先手持ち駒エリア */}
+                        <div className="mochigoma-area">
+                            <span className="mochigoma-title">▲先手</span>
+                            <div className="mochigoma-list">
+                                {motiGoma.map((m, i) => (
+                                    <div 
+                                        key={i} 
+                                        className={`mochigoma-item ${selected && selected.type === 'moti' && selected.id === m.id ? 'selected' : ''}`}
+                                        onClick={() => handleMochiClick(m)}
+                                    >
+                                        <Koma type={"+" + m.name} />
+                                        {m.count > 1 && <span className="count-badge">{m.count}</span>}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="button-group">
+                            <button onClick={handlePrev}>前へ</button>
+                            <button onClick={handleNext}>
+                                {QUESTION_MODE === 'random' ? 'ランダム出題' : '次へ'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
